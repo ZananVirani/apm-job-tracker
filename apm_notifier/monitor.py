@@ -284,7 +284,9 @@ class Monitor:
             unique.setdefault(posting_keys(job), job)
         processed: list[ProcessedJob] = []
         deferred = 0
-        for job in unique.values():
+        # Never-seen postings first: feeds such as Simplify list oldest first, so the newest
+        # roles would otherwise be the ones left waiting when the fetch budget runs out.
+        for job in sorted(unique.values(), key=lambda job: self._cache_entry(job) is not None):
             try:
                 item = self._process(job)
             except Exception as error:
@@ -326,16 +328,24 @@ class Monitor:
         if has_text or (preliminary.decision == REJECT and not preliminary.needs_description):
             return ProcessedJob(job, preliminary)
 
-        cached = self._cached_description(job)
-        if cached is not None:
-            fields = {key: (tuple(value) if key == "country_codes" else value) for key, value in cached.detail.items() if key != "text"}
-            detail = DescriptionResult(text=cached.text, **fields)
-            return self._finish(enrich(job, detail), detail, None)
+        cached = self._cache_entry(job)
+        fresh = cached is not None and cached.fetched_at >= hours_ago(self.options.description_refresh_hours)
+        if fresh:
+            return self._from_cache(job, cached)
 
+        # New postings get the whole fetch budget; refreshing an already-read description
+        # may only use the first half, so refreshes can never starve a never-seen posting.
+        # When the refresh share is spent, the stale copy is used and refreshed next run.
         with self._budget_lock:
-            if self._fetch_budget <= 0:
-                return None
-            self._fetch_budget -= 1
+            floor = self.options.max_description_fetches // 2 if cached is not None else 0
+            if self._fetch_budget <= floor:
+                if cached is None:
+                    return None
+            else:
+                self._fetch_budget -= 1
+                cached = None
+        if cached is not None:
+            return self._from_cache(job, cached)
         detail = self.descriptions.fetch(job)
         fetched_at = utc_now()
         return self._finish(enrich(job, detail), detail, fetched_at)
@@ -359,18 +369,21 @@ class Monitor:
         }
         return ProcessedJob(job, result, fetched_at or None, stored_detail if fetched_at else None)
 
-    def _cached_description(self, job: Job) -> CachedDescription | None:
+    def _cache_entry(self, job: Job) -> CachedDescription | None:
+        """The stored description for this exact posting, however old."""
         if not self._description_cache:
             return None
-        cutoff = hours_ago(self.options.description_refresh_hours)
         # Only exact identities (requisition id or URL) may reuse a description: a repost with
         # the same title and location (e.g. a Summer cohort after a Winter one) must be re-read.
         req_key, url_key, _ = posting_keys(job)
-        for key in (req_key, url_key):
-            entry = self._description_cache.get(key) if key else None
-            if entry is not None and entry.fetched_at >= cutoff:
-                return entry
-        return None
+        entries = [self._description_cache.get(key) for key in (req_key, url_key) if key]
+        entries = [entry for entry in entries if entry is not None]
+        return max(entries, key=lambda entry: entry.fetched_at) if entries else None
+
+    def _from_cache(self, job: Job, cached: CachedDescription) -> ProcessedJob:
+        fields = {key: (tuple(value) if key == "country_codes" else value) for key, value in cached.detail.items() if key != "text"}
+        detail = DescriptionResult(text=cached.text, **fields)
+        return self._finish(enrich(job, detail), detail, None)
 
     def _scan_legacy(self, source: Source) -> tuple[list[Job], int, list[str], list[str], bool]:
         jobs: dict[str, Job] = {}

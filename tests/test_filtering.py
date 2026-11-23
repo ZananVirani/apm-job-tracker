@@ -68,6 +68,14 @@ class TitleGateTests(unittest.TestCase):
                 self.assertEqual(title_category(title).category, expected)
         self.assertTrue(title_category("Business Analyst Intern").needs_product_description)
         self.assertFalse(title_category("Product Analyst Intern").needs_product_description)
+
+    def test_forward_deployed_engineer_is_accepted_on_title_alone(self) -> None:
+        for title in ("Forward Deployed Engineer Intern", "Forward-Deployed Engineering Co-op", "FDE Intern"):
+            with self.subTest(title=title):
+                category = title_category(title)
+                self.assertEqual((category.category, category.label), ("adjacent", "Forward Deployed Engineer"))
+                self.assertFalse(category.needs_product_description)
+        self.assertTrue(title_category("Solutions Engineer Intern").needs_product_description)
         self.assertTrue(title_category("Environmental Innovation Intern").needs_product_description)
 
 

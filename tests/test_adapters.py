@@ -73,8 +73,8 @@ class WorkdayAdapterTests(unittest.TestCase):
         self.assertEqual(result.raw_count, 2)
         self.assertFalse(result.complete)
         self.assertTrue(any("co-op" in error for error in result.errors))
-        # One failed keyword search out of six: degraded, not an outage.
-        self.assertEqual((result.queries, result.failed_queries), (6, 1))
+        # One failed keyword search out of seven: degraded, not an outage.
+        self.assertEqual((result.queries, result.failed_queries), (7, 1))
         self.assertTrue(result.mostly_succeeded)
 
     def test_falls_back_to_the_myworkdaysite_mirror_and_remembers_it(self) -> None:
@@ -263,4 +263,4 @@ class PcsxAdapterTests(unittest.TestCase):
         client = RecordingClient(lambda url, body: {"data": {"count": 0, "positions": []}})
         MicrosoftAdapter(client, RoleFilter()).scan(Source("microsoft", "Microsoft", (), "", ats="microsoft"))
         self.assertTrue(all(url.startswith("https://apply.careers.microsoft.com/api/pcsx/search?domain=microsoft.com") for url, _ in client.requests))
-        self.assertEqual(len(client.requests), 2)
+        self.assertEqual(len(client.requests), 3)

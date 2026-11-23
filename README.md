@@ -5,7 +5,7 @@ APM Notifier watches company career sites for **Summer 2027 product-management i
 ## What it looks for
 
 - **Core titles (high priority):** Product Manager / Product Management / PM / APM / AI / Technical Product Manager intern or co-op.
-- **Adjacent titles (accepted):** Product Analyst, Owner, Coordinator, Associate, Operations, Strategy, Marketing, Specialist, Growth; Program / Technical Program Manager; Digital Operations / Product / Strategy / Transformation; Strategy & Operations; Innovation / Venture; Technology or AI Strategy. Product Engineer, Product Builder, Forward-Deployed/Solutions, Project Manager, Business Analyst and Customer Insights titles are accepted only when the description is product-oriented.
+- **Adjacent titles (accepted):** Product Analyst, Owner, Coordinator, Associate, Operations, Strategy, Marketing, Specialist, Growth; Program / Technical Program Manager; Digital Operations / Product / Strategy / Transformation; Strategy & Operations; Innovation / Venture; Technology or AI Strategy; Forward Deployed Engineer (also a search keyword on boards searched by keyword). Product Engineer, Product Builder, Solutions, Project Manager, Business Analyst and Customer Insights titles are accepted only when the description is product-oriented.
 - **Any other intern title** is judged on its description (roadmaps, PRDs/specs, backlog prioritization, discovery, engineering + design partnership, product metrics). Pure software, data science/ML, UX design, sales, accounting/audit, HR, legal and admin roles are rejected.
 
 ## Eligibility rules (applied in order; the first REJECT wins)
@@ -28,7 +28,7 @@ Disabled entries document companies whose careers sites could not be read polite
 
 - Must-include companies are checked on every run (every five minutes in the cloud); additional companies at most every `ADDITIONAL_SCAN_MINUTES`.
 - Requests identify themselves with a descriptive User-Agent, are spaced at least `HOST_INTERVAL_SECONDS` apart per host (3s for LinkedIn, 5s for Microsoft), retry with exponential backoff (10s then 20s after a rate-limit 429 that gives no `Retry-After`), and check robots.txt before fetching any HTML job page. Logins, CAPTCHAs and paywalls are never bypassed.
-- Descriptions are cached in SQLite and refreshed every `DESCRIPTION_REFRESH_HOURS`; at most `MAX_DESCRIPTION_FETCHES` are fetched per run and the rest are picked up next run.
+- Descriptions are cached in SQLite and refreshed every `DESCRIPTION_REFRESH_HOURS`; at most `MAX_DESCRIPTION_FETCHES` are fetched per run and the rest are picked up next run. Never-seen postings are fetched first and may use the whole budget; refreshing an already-read description may use only half of it, and otherwise the stored copy is used until the next run, so refreshes never delay a new alert.
 - Intern/co-op postings with a generic title (e.g. "Summer Intern – Digital Innovation") are judged on their description, which is fetched before deciding even when the listing API omits it.
 - Each posting is alerted **exactly once**, the first time it is an open ACCEPT/REVIEW. Later changes (REVIEW → ACCEPT, closed, reopened, re-classified) are recorded but never re-alerted.
 - A posting is identified by company + requisition id, then by its job URL. A repost with a new requisition id or URL is a new posting and is alerted, even when the company, title and location match an earlier one. Title + location only links an aggregator copy to the employer's own posting, or an open posting with no requisition id whose page URL changed.

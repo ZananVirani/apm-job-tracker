@@ -294,6 +294,41 @@ class SchedulingAndDescriptionTests(StoreCase):
         monitor._process(Job("wd", "Example", "Commercial Banking Analyst", "https://jobs.example.com/3", "Toronto, ON", detail_ref="workday:h:t:s:/job/3"))
         self.assertEqual(client.calls, 1)
 
+    def _seed_cache(self, monitor, job, fetched_at):
+        from apm_notifier.state import CachedDescription, posting_keys
+        entry = CachedDescription(PM_TEXT, fetched_at, {})
+        monitor._description_cache = {key: entry for key in posting_keys(job)[:2] if key}
+
+    def test_new_postings_are_fetched_before_stale_descriptions_are_refreshed(self) -> None:
+        stale = Job("wd", "Example", "Product Analyst Intern", "https://jobs.example.com/old", "Toronto, ON", req_id="OLD", detail_ref="workday:h:t:s:/job/old")
+        new = Job("wd", "Example", "Product Analyst Intern", "https://jobs.example.com/new", "Toronto, ON", req_id="NEW", detail_ref="workday:h:t:s:/job/new")
+        client = StaticClient(json.dumps({"jobPostingInfo": {"jobDescription": PM_TEXT, "canApply": True}}))
+        monitor = monitor_for([source("wd", "Example")], client, self.store, FakeNotifier(), max_description_fetches=2)
+        self._seed_cache(monitor, stale, "2000-01-01T00:00:00+00:00")
+        monitor._fetch_budget = 1  # Only the half reserved for never-seen postings is left.
+        refreshed = monitor._process(stale)
+        self.assertIsNotNone(refreshed)  # The stale copy is used instead of deferring.
+        self.assertEqual(client.calls, 0)
+        self.assertIsNotNone(monitor._process(new))
+        self.assertEqual(client.calls, 1)
+        self.assertIsNone(monitor._process(Job("wd", "Example", "Product Analyst Intern", "https://jobs.example.com/x", "Toronto, ON", req_id="X", detail_ref="workday:h:t:s:/job/x")))
+
+    def test_stale_description_is_refreshed_while_refresh_budget_remains(self) -> None:
+        stale = Job("wd", "Example", "Product Analyst Intern", "https://jobs.example.com/old", "Toronto, ON", req_id="OLD", detail_ref="workday:h:t:s:/job/old")
+        client = StaticClient(json.dumps({"jobPostingInfo": {"jobDescription": PM_TEXT, "canApply": True}}))
+        monitor = monitor_for([source("wd", "Example")], client, self.store, FakeNotifier(), max_description_fetches=4)
+        self._seed_cache(monitor, stale, "2000-01-01T00:00:00+00:00")
+        monitor._process(stale)
+        self.assertEqual(client.calls, 1)
+
+    def test_uncached_postings_sort_first(self) -> None:
+        old = Job("wd", "Example", "Product Analyst Intern", "https://jobs.example.com/old", "Toronto, ON", req_id="OLD")
+        new = Job("wd", "Example", "Product Analyst Intern", "https://jobs.example.com/new", "Toronto, ON", req_id="NEW")
+        monitor = monitor_for([source("wd", "Example")], StaticClient("{}"), self.store, FakeNotifier())
+        self._seed_cache(monitor, old, "2099-01-01T00:00:00+00:00")
+        ordered = sorted([old, new], key=lambda job: monitor._cache_entry(job) is not None)
+        self.assertEqual([job.req_id for job in ordered], ["NEW", "OLD"])
+
     def test_description_budget_defers_postings(self) -> None:
         job = Job("wd", "Example", "Product Analyst Intern", "https://jobs.example.com/1", "Toronto, ON", detail_ref="workday:h:t:s:/job/1")
         monitor = monitor_for([source()], StaticClient("{}"), self.store, FakeNotifier(), max_description_fetches=0)

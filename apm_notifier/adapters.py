@@ -26,7 +26,7 @@ from .models import Job, Source, normalize_space
 
 
 LOGGER = logging.getLogger("apm_notifier")
-INTERN_QUERIES = ("intern", "internship", "co-op", "student", "summer 2027")
+INTERN_QUERIES = ("intern", "internship", "co-op", "student", "summer 2027", "forward deployed")
 JSON_HEADERS = {"Accept": "application/json", "Content-Type": "application/json"}
 COUNTRY_NAMES = {
     "canada": "CA",
@@ -475,7 +475,7 @@ class PcsxAdapter(Adapter):
     name = "pcsx"
     default_host = ""
     default_domain = ""
-    default_queries: tuple[str, ...] = ("intern", "internship", "co-op", "product manager intern")
+    default_queries: tuple[str, ...] = ("intern", "internship", "co-op", "product manager intern", "forward deployed")
 
     def _board(self, source: Source) -> tuple[str, str]:
         options = source.ats_options
@@ -535,7 +535,7 @@ class MicrosoftAdapter(PcsxAdapter):
     name = "microsoft"
     default_host = "apply.careers.microsoft.com"
     default_domain = "microsoft.com"
-    default_queries = ("product manager intern", "program manager intern")
+    default_queries = ("product manager intern", "program manager intern", "forward deployed intern")
 
 
 class EightfoldAdapter(Adapter):
@@ -545,7 +545,7 @@ class EightfoldAdapter(Adapter):
         result = AdapterResult()
         host, domain = source.ats_options["host"], source.ats_options["domain"]
         seen: set[str] = set()
-        for query in source.ats_options.get("queries", ("intern", "internship", "product manager")):
+        for query in source.ats_options.get("queries", ("intern", "internship", "product manager", "forward deployed")):
             self._run_query(result, query, lambda query=query: self._scan_query(source, host, domain, query, seen, result))
         return result
 
@@ -728,7 +728,7 @@ class IbmAdapter(Adapter):
     def scan(self, source: Source) -> AdapterResult:
         result = AdapterResult()
         seen: set[str] = set()
-        for query in source.ats_options.get("queries", ("intern", "internship", "co-op", "product manager")):
+        for query in source.ats_options.get("queries", ("intern", "internship", "co-op", "product manager", "forward deployed")):
             offset = 0
             while offset < self.MAX_RESULTS:
                 body = {
