@@ -1418,6 +1418,14 @@
       "career_url": "https://job-boards.greenhouse.io/zyngacareers"
     },
     {
+      "id": "zynga-early-careers",
+      "name": "Zynga",
+      "tier": "additional",
+      "ats": "greenhouse",
+      "board": "zyngaearlycareers",
+      "career_url": "https://job-boards.greenhouse.io/zyngaearlycareers"
+    },
+    {
       "id": "palantir",
       "name": "Palantir",
       "tier": "additional",
